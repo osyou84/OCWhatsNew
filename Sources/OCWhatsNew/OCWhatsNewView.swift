@@ -94,23 +94,45 @@ struct OCWhatsNewView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            titleView
-                .padding(.vertical, 20)
-
             TabView(selection: $viewModel.currentIndex) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     pageView(item)
                         .tag(index)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: items.count > 1 ? .always : .never))
-            .indexViewStyle(.page(backgroundDisplayMode: .automatic))
+            .tabViewStyle(.page(indexDisplayMode: .never))
 
-            bottomButton
-                .padding(.horizontal, 16)
-                .frame(maxWidth: 600)
+            VStack(spacing: 20) {
+                if items.count > 1 {
+                    GeometryReader { geometry in
+                        Capsule()
+                            .fill(style.foregroundColor.opacity(0.25))
+                            .overlay(alignment: .leading) {
+                                Capsule()
+                                    .fill(style.foregroundColor)
+                                    .frame(width: geometry.size.width * CGFloat(viewModel.currentIndex + 1) / CGFloat(items.count))
+                            }
+                    }
+                    .frame(height: 4)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(viewModel.currentIndex + 1) / \(items.count)"))
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment:
+                            viewModel.currentIndex = min(viewModel.currentIndex + 1, items.count - 1)
+                        case .decrement:
+                            viewModel.currentIndex = max(viewModel.currentIndex - 1, 0)
+                        @unknown default: break
+                        }
+                    }
+                }
+                bottomButton
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 20)
+            .frame(maxWidth: 600)
         }
-        .padding(.vertical, 16)
         .background(style.background)
         .interactiveDismissDisabled()
         .onAppear { viewModel.prepare(items: items) }
@@ -120,32 +142,56 @@ struct OCWhatsNewView: View {
         Text(title)
             .font(style.titleFont)
             .foregroundStyle(style.foregroundColor)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: 552)
     }
 
     private func pageView(_ item: OCWhatsNewItem) -> some View {
         ScrollView {
-            VStack(spacing: 20) {
-                Image(systemName: item.iconSystemName)
-                    .font(.system(size: 56))
-                    .foregroundStyle(style.foregroundColor)
+            VStack(alignment: .leading, spacing: 24) {
+                titleView
+                    .padding(.top, titleTopInset)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 32, style: .continuous)
+                        .fill(style.foregroundColor.opacity(0.1))
+                    Circle()
+                        .stroke(style.accentColor.opacity(0.65), lineWidth: 18)
+                        .frame(width: illustrationRingSize, height: illustrationRingSize)
+                    Circle()
+                        .fill(style.foregroundColor.opacity(0.14))
+                        .frame(width: illustrationCircleSize, height: illustrationCircleSize)
+                    Image(systemName: item.iconSystemName)
+                        .font(.system(size: illustrationIconSize, weight: .medium))
+                        .foregroundStyle(style.foregroundColor)
+                        .accessibilityHidden(true)
+                }
+                #if os(watchOS)
+                .frame(height: 110)
+                #else
+                .frame(height: 160)
+                #endif
 
-                Text(LocalizedStringKey(item.title))
-                    .font(style.headlineFont)
-                    .foregroundStyle(style.foregroundColor)
-                    .multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(LocalizedStringKey(item.title))
+                        .font(style.headlineFont)
+                        .foregroundStyle(style.foregroundColor)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Text(LocalizedStringKey(item.detail))
-                    .font(style.bodyFont)
-                    .foregroundStyle(style.secondaryForegroundColor)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(item.detail))
+                        .font(style.bodyFont)
+                        .foregroundStyle(style.secondaryForegroundColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if let note = item.note {
                     Text(LocalizedStringKey(note))
                         .font(style.captionFont)
-                        .foregroundStyle(style.secondaryForegroundColor.opacity(0.8))
-                        .multilineTextAlignment(.center)
+                        .foregroundStyle(style.secondaryForegroundColor)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 14)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(style.foregroundColor.opacity(0.45)).frame(width: 3)
+                        }
                 }
 
                 if let toggle = item.toggle {
@@ -154,20 +200,29 @@ struct OCWhatsNewView: View {
                             .font(style.bodyFont)
                             .foregroundStyle(style.foregroundColor)
                     }
-                    .toggleStyle(OCWhatsNewToggleStyle(accentColor: style.accentColor, thumbColor: style.foregroundColor))
-                    .padding(16)
-                    .background(style.foregroundColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 16))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .stroke(style.foregroundColor.opacity(0.25), lineWidth: 1)
-                    )
+                    .tint(style.accentColor)
+                    .padding(18)
+                    .background(style.foregroundColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
             }
-            .padding(.horizontal)
-            .frame(maxWidth: 600)
-            .padding(.top, 40)
+            .frame(maxWidth: 552, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .padding(.bottom, 16)
         }
     }
+
+    #if os(watchOS)
+    private let titleTopInset: CGFloat = 4
+    private let illustrationRingSize: CGFloat = 72
+    private let illustrationCircleSize: CGFloat = 54
+    private let illustrationIconSize: CGFloat = 28
+    #else
+    private let titleTopInset: CGFloat = 36
+    private let illustrationRingSize: CGFloat = 132
+    private let illustrationCircleSize: CGFloat = 108
+    private let illustrationIconSize: CGFloat = 52
+    #endif
 
     private var bottomButton: some View {
         Button {
@@ -184,31 +239,6 @@ struct OCWhatsNewView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
                 .background(style.foregroundColor, in: RoundedRectangle(cornerRadius: 16))
-        }
-    }
-}
-
-private struct OCWhatsNewToggleStyle: ToggleStyle {
-    let accentColor: Color
-    let thumbColor: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack {
-            configuration.label
-            Spacer()
-            ZStack {
-                Capsule()
-                    .fill(configuration.isOn ? accentColor : thumbColor.opacity(0.25))
-                    .frame(width: 48, height: 28)
-                    .overlay(Capsule().stroke(thumbColor.opacity(0.5), lineWidth: 1))
-
-                Circle()
-                    .fill(thumbColor)
-                    .frame(width: 22, height: 22)
-                    .offset(x: configuration.isOn ? 10 : -10)
-                    .animation(.easeInOut(duration: 0.2), value: configuration.isOn)
-            }
-            .onTapGesture { configuration.isOn.toggle() }
         }
     }
 }
